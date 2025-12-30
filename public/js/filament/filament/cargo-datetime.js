@@ -83,6 +83,15 @@ function fillInitialValues() {
         const dt = parseBackend(hiddenUnload.value);
         if (dt) uiUnload.value = formatDisplay(dt);
     }
+
+    // Подстановка available_from → UI
+const hiddenFree = document.querySelector('input[wire\\:model="data.available_from"]');
+const uiFree = document.querySelector('.js-picker-free');
+
+if (hiddenFree && uiFree && hiddenFree.value && !uiFree.value) {
+    const dt = parseBackendDate(hiddenFree.value.split(' ')[0]);
+    if (dt) uiFree.value = formatDisplayDate(dt);
+}
 }
 
 // =========================
@@ -165,13 +174,13 @@ function syncFree($input) {
 
     const backend = formatBackendDate(dt);
 
-    const hidden = document.querySelector('input[wire\\:model="data.available_from"]');
-
     $input.val(formatDisplayDate(dt));
 
-    if (hidden) {
-        hidden.value = backend;
-        hidden.dispatchEvent(new Event('input'));
+    // 🔥 ГЛАВНОЕ — напрямую в Livewire
+    if (window.Livewire) {
+        Livewire.find(
+            document.querySelector('[wire\\:id]').getAttribute('wire:id')
+        ).set('data.available_from', backend);
     }
 }
 

@@ -23,6 +23,8 @@
         @elseif($user->org_type === 'shipper')
             <h2 class="text-xl font-bold mb-3">Активные машины</h2>
             @livewire('filament.tables.active-trucks-table')
+             <h2 class="text-xl font-bold mb-3">Предлагаемые грузы</h2>
+            @livewire('filament.tables.carrier-cargos-table')
 
         @else
             <div class="text-gray-500 italic text-sm">Нет данных для отображения.</div>

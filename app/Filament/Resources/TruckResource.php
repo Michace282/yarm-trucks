@@ -77,6 +77,19 @@ Forms\Components\Select::make('country')
     ->options(config('countries.iso'))
     ->searchable()
     ->helperText('Определяется автоматически, можно изменить вручную.'),
+        Forms\Components\TextInput::make('available_from_ui')
+    ->label('Свободен с даты')
+    ->extraInputAttributes([
+        'class' => 'js-picker-free',
+        'autocomplete' => 'off',
+    ])
+    ->reactive()
+    ->dehydrated(false), // НЕ отправляем в Livewire
+
+    Forms\Components\Hidden::make('available_from')
+    ->dehydrated(true)  // ← обязательно!
+    ->required()
+    ->default(null),
 
 Forms\Components\Fieldset::make('Максимальный размер погрузки')
     ->schema([
@@ -139,77 +152,38 @@ public static function table(Tables\Table $table): Tables\Table
             if (! $user->hasRole('admin')) {
                 $query->where('user_id', $user->id);
             }
-            // Режим архива
-            if (request()->boolean('archive')) {
-                $query->where('is_archived', true);
-            } else {
-                $query->where('is_archived', false);
-            }
             // сортировка по created_at desc
             return $query->orderBy('created_at', 'desc');
         })
         ->columns([
-            Tables\Columns\TextColumn::make('load_city')
-                ->label('Погрузка')
-                ->formatStateUsing(function ($state, $record) {
-                    $flag = $record->load_country_flag_url;
-                    if ($flag) {
-                        return "<div class='flex items-center gap-2'>
-                                    <span>{$state}</span>
-                                    <img src='{$flag}' class='h-4 w-6 rounded-sm border' />
-                                </div>";
-                    }
-                    return $state;
-                })
-                ->html()
-                ->sortable(),
-            Tables\Columns\TextColumn::make('unload_city')
-                ->label('Выгрузка')
-                ->formatStateUsing(function ($state, $record) {
-                    $flag = $record->unload_country_flag_url;
-                    if ($flag) {
-                        return "<div class='flex items-center gap-2'>
-                                    <span>{$state}</span>
-                                    <img src='{$flag}' class='h-4 w-6 rounded-sm border' />
-                                </div>";
-                    }
-                    return $state;
-                })
-                ->html()
-                ->sortable(),
-            Tables\Columns\TextColumn::make('date_load')
-                ->label('Дата погрузки')
-                ->dateTime('d.m.Y H:i')
-                ->sortable(),
-            Tables\Columns\TextColumn::make('date_unload')
-                ->label('Дата выгрузки')
-                ->dateTime('d.m.Y H:i')
-                ->sortable(),
-            Tables\Columns\TextColumn::make('distance')->label('Км')->sortable(),
-            Tables\Columns\TextColumn::make('weight')
-                ->label('Вес')
-                ->formatStateUsing(fn($state) => $state ? $state . ' т' : '—'),
-            Tables\Columns\TextColumn::make('cargo_type')->label('Тип груза')->wrap(),
-            Tables\Columns\TextColumn::make('size')->label('Размер')->wrap(),
-            Tables\Columns\TextColumn::make('platformType.name')->label('Тип платформы'),
-            Tables\Columns\TextColumn::make('loadingType.name')->label('Тип погрузки'),
-            // 👉 Объединённая цена + валюта
-            Tables\Columns\TextColumn::make('price')
-                ->label('Цена')
-                ->formatStateUsing(function ($state, $record) {
-                    if (!$state || !$record->priceUnit?->name) return '—';
-                    return $state . ' ' . $record->priceUnit->name;
-                })
-                ->sortable(),
-            Tables\Columns\TextColumn::make('payment_type')
-                ->label('Оплата')
-                ->badge()
-                ->formatStateUsing(fn($state) => $state === 'cash' ? 'Наличный' : 'Безналичный')
-                ->color(fn($state) => $state === 'cash' ? 'success' : 'warning'),
-           
-            Tables\Columns\TextColumn::make('created_at')
-                ->label('Создан')
-                ->dateTime('d.m.Y H:i'),
+
+                  Tables\Columns\TextColumn::make('city')
+          ->label('Город')
+          ->formatStateUsing(function ($state, $record) {
+            if (!$record->country) {
+                return $state;
+            }
+
+            $iso = strtolower($record->country);
+
+            return "<div class='flex items-center gap-2'>
+            <span>{$state}</span>
+            <img src='/flags/{$iso}.svg' class='h-4 w-6 rounded-sm border' />";
+        })
+          ->html()->sortable(),
+            
+                      Tables\Columns\TextColumn::make('brand')->label('Марка'),
+         Tables\Columns\TextColumn::make('plate_number')
+    ->label('Номер')
+    ->visible(fn ($record) =>
+        $record && auth()->id() === $record->user_id
+    )->sortable(),
+          Tables\Columns\TextColumn::make('platformType.name')->label('Тип платформы')->placeholder('мешки'),
+          Tables\Columns\TextColumn::make('volume')
+                ->label('Обьем')
+                ->formatStateUsing(fn($state) => $state ? $state . ' т' : '—')->sortable(),
+          Tables\Columns\TextColumn::make('capacity')->label('Грузоподъёмность')->sortable(),
+          Tables\Columns\TextColumn::make('comment')->label('Комментарий')->wrap()->sortable(),
             Tables\Columns\IconColumn::make('is_active')
                 ->label('Статус')
                 ->boolean()
@@ -233,30 +207,8 @@ public static function table(Tables\Table $table): Tables\Table
                                 'is_active' => ! $record->is_active
                             ]);
                         })
-                        // ✅ КЛЮЧЕВОЕ: редирект после действия, чтобы сохранить ?archive=1
-                        ->after(function () {
-                            return redirect(request()->fullUrl());
-                        })
-                )
-        ])
-        ->bulkActions([
-            Tables\Actions\DeleteBulkAction::make()
-                ->label('Удалить выбранные'),
-            Tables\Actions\BulkAction::make('archiveSelected')
-                ->label('Архивировать выбранные')
-                ->icon('heroicon-o-archive-box')
-                ->requiresConfirmation()
-                ->modalHeading('Архивировать выбранные?')
-                ->modalDescription('Все выбранные грузы будут перемещены в архив.')
-                ->action(function ($records) {
-                    foreach ($records as $record) {
-                        $record->update(['is_archived' => true]);
-                    }
-                })
-                // ✅ КЛЮЧЕВОЕ: редирект после bulk action
-                ->after(function () {
-                    return redirect(request()->fullUrl());
-                })
+                ),
+                Tables\Columns\TextColumn::make('available_from')->label('Дата')->dateTime('d.m.Y'),
         ])
         ->filters([
             Tables\Filters\SelectFilter::make('is_active')
@@ -275,27 +227,26 @@ public static function table(Tables\Table $table): Tables\Table
        ->actions([
                 // Редактирование
                 \Filament\Tables\Actions\EditAction::make()
-                    ->visible(fn () => ! auth()->user()->hasRole('admin'))
                     ->successRedirectUrl(fn () => url()->previous()),
 
                 // Одиночное действие: В архив / Из архива
                 \Filament\Tables\Actions\Action::make('toggleArchive')
                     ->label('')
-                    ->icon(fn ($record) => $this->archive || $record->is_archived
+                    ->icon(fn ($record) => $record->is_archived
                         ? 'heroicon-o-arrow-uturn-left'
                         : 'heroicon-o-archive-box')
                     ->color('warning')
-                    ->tooltip(fn ($record) => $this->archive || $record->is_archived
+                    ->tooltip(fn ($record) => $record->is_archived
                         ? 'Вернуть из архива'
                         : 'В архив')
                     ->requiresConfirmation()
-                    ->modalHeading(fn ($record) => $this->archive || $record->is_archived
-                        ? 'Вернуть груз в активный список?'
-                        : 'Архивировать груз?')
+                    ->modalHeading(fn ($record) => $record->is_archived
+                        ? 'Вернуть машину в активный список?'
+                        : 'Архивировать машину?')
                     ->action(function ($record) {
                         $record->update([
                             'is_archived' => ! $record->is_archived,
-                            'is_active'   => ! $record->is_archived,
+                            'is_active'   => ! $record->is_active,
                         ]);
                     })
                     ->visible(fn () => ! auth()->user()->hasRole('admin')),
@@ -312,25 +263,38 @@ public static function table(Tables\Table $table): Tables\Table
                     ->visible(fn () => ! auth()->user()->hasRole('admin')),
 
                 // МАССОВОЕ ДЕЙСТВИЕ: Архивировать ↔ Вернуть из архива
-                \Filament\Tables\Actions\BulkAction::make('toggleArchive')
-                    ->label(fn () => $this->archive ? 'Вернуть из архива' : 'Архивировать выбранные')
-                    ->icon(fn () => $this->archive
-                        ? 'heroicon-o-arrow-uturn-left'
-                        : 'heroicon-o-archive-box')
-                    ->color(fn () => $this->archive ? 'success' : 'warning')
+                \Filament\Tables\Actions\BulkAction::make('onArchive')
+                    ->label(fn () => 'Архивировать выбранные')
+                    ->icon(fn () => 'heroicon-o-archive-box')
+                    ->color(fn () => 'warning')
                     ->requiresConfirmation()
-                    ->modalHeading(fn () => $this->archive
-                        ? 'Вернуть выбранные грузы в активный список?'
-                        : 'Архивировать выбранные грузы?')
-                    ->modalDescription(fn () => $this->archive
-                        ? 'Грузы снова появятся в основном списке и станут активными.'
-                        : 'Грузы исчезнут из активного списка и попадут в архив.')
+                    ->modalHeading(fn () =>  'Архивировать выбранные машины?')
+                    ->modalDescription(fn () => 'Машины исчезнут из активного списка и попадут в архив.')
                     ->action(function ($records) {
-                        $shouldUnarchive = $this->archive;
 
                         $records->each->update([
-                            'is_archived' => ! $shouldUnarchive,
-                            'is_active'   => ! $shouldUnarchive,
+                            'is_archived' => 1,
+                            'is_active'   => 0,
+                        ]);
+                    })
+                    ->visible(fn () => ! auth()->user()->hasRole('admin')),
+
+                     \Filament\Tables\Actions\BulkAction::make('offArchive')
+                    ->label(fn () =>  'Вернуть из архива')
+                    ->icon(fn () =>
+                     'heroicon-o-arrow-uturn-left'
+                       )
+                    ->color(fn () =>  'success' )
+                    ->requiresConfirmation()
+                    ->modalHeading(fn () =>
+                       'Вернуть выбранные машины в активный список?')
+                    ->modalDescription(fn () =>
+                         'Машины снова появятся в основном списке и станут активными.')
+                    ->action(function ($records) {
+
+                        $records->each->update([
+                            'is_archived' => 0,
+                            'is_active'   => 1,
                         ]);
                     })
                     ->visible(fn () => ! auth()->user()->hasRole('admin')),

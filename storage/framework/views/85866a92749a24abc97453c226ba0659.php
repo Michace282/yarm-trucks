@@ -92,6 +92,23 @@ unset($__params);
 unset($__split);
 if (isset($__slots)) unset($__slots);
 ?>
+             <h2 class="text-xl font-bold mb-3">Предлагаемые грузы</h2>
+            <?php
+$__split = function ($name, $params = []) {
+    return [$name, $params];
+};
+[$__name, $__params] = $__split('filament.tables.carrier-cargos-table');
+
+$__html = app('livewire')->mount($__name, $__params, 'lw-840351199-4', $__slots ?? [], get_defined_vars());
+
+echo $__html;
+
+unset($__html);
+unset($__name);
+unset($__params);
+unset($__split);
+if (isset($__slots)) unset($__slots);
+?>
 
         <?php else: ?>
             <div class="text-gray-500 italic text-sm">Нет данных для отображения.</div>

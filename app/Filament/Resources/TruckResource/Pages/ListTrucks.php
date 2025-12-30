@@ -64,9 +64,9 @@ class ListTrucks extends ListRecords
                 \Filament\Forms\Components\Select::make('platform_type_id')
                 ->label('Тип платформы')
                 ->relationship('platformType', 'name')
-                ->required(),
+                ->required()->placeholder('мешки'),
                 \Filament\Forms\Components\Select::make('loading_type')
-                ->label('Погрузка')
+                ->label('Погрузка')->placeholder('палеты')
                 ->options([
                     'rear' => 'Сзади',
                     'side' => 'Сбоку',

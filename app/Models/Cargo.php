@@ -4,10 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Enums\CargoStatusEnum;
+
 
 class Cargo extends Model
 {
     use HasFactory;
+
+    protected $casts = [
+        'cargo_status' => CargoStatusEnum::class,
+        'booked_at'    => 'datetime',
+    ];
 
     protected $fillable = [
         'user_id',
@@ -20,7 +27,10 @@ class Cargo extends Model
         'platform_type_id',
         'loading_type_id',
         'cargo_type',
-        'size',
+        'max_length',
+        'max_width',
+        'max_height',
+        'size', // хранится Д×Ш×В
         'price',
         'price_unit_id',
         'payment_type',
@@ -29,144 +39,194 @@ class Cargo extends Model
         'date_load',
         'date_unload',
         'is_archived',
-        'available_from'
+        'available_from',
+        'cargo_status',
+        'booked_by_user_id',
+        'booked_truck_id',
+        'booked_at',
     ];
 
-    public static function normalizeCountry(?string $code): ?string
+    /* =========================
+ * HELPERS
+ * ========================= */
+
+    public function isBooked(): bool
     {
-        if (!$code) return null;
-
-        $code = strtoupper($code);
-        $map = config('countries.map');
-
-        return $map[$code] ?? $code;
+        return $this->cargo_status === CargoStatusEnum::BOOKED;
     }
 
-    public function user() {
-        return $this->belongsTo(User::class);
-    }
-
-    public function platformType() {
-        return $this->belongsTo(PlatformType::class);
-    }
-
-    public function loadingType() {
-        return $this->belongsTo(LoadingType::class);
-    }
-
-    public function priceUnit() {
-        return $this->belongsTo(PriceUnit::class);
-    }
-
-    protected static function detectCountry(string $city): ?string
+    public function isAvailableForCarrier(): bool
     {
-        $apiKey = env('here_map');
-        if (!$apiKey || !$city) return null;
-
-        $url = sprintf(
-            'https://geocode.search.hereapi.com/v1/geocode?q=%s&apiKey=%s',
-            urlencode($city),
-            $apiKey
+        return in_array(
+            $this->cargo_status->value,
+            CargoStatusEnum::availableForCarriers(),
+            true
         );
-
-        $json = @file_get_contents($url);
-
-        if (!$json) return null;
-
-        $data = json_decode($json, true);
-
-
-
-        return $data['items'][0]['address']['countryCode'] ?? null;
     }
 
-    public function getLoadCountryFlagUrlAttribute(): ?string
-    {
-        if (!$this->load_country) {
-            return null;
-        }
+/* =========================
+ * SCOPES
+ * ========================= */
 
-        $code = strtolower($this->load_country);
+public function scopeAvailableForCarriers($query)
+{
+    return $query->whereIn(
+        'cargo_status',
+        CargoStatusEnum::availableForCarriers()
+    );
+}
 
-        return  asset("flags/{$code}.svg");
+public function scopeInTransportation($query)
+{
+    return $query->whereIn(
+        'cargo_status',
+        CargoStatusEnum::inTransportation()
+    );
+}
+
+public static function normalizeCountry(?string $code): ?string
+{
+    if (!$code) return null;
+
+    $code = strtoupper($code);
+    $map = config('countries.map');
+
+    return $map[$code] ?? $code;
+}
+
+public function user() {
+    return $this->belongsTo(User::class);
+}
+
+public function platformType() {
+    return $this->belongsTo(PlatformType::class);
+}
+
+public function loadingType() {
+    return $this->belongsTo(LoadingType::class);
+}
+
+public function priceUnit() {
+    return $this->belongsTo(PriceUnit::class);
+}
+
+protected static function detectCountry(string $city): ?string
+{
+    $apiKey = env('here_map');
+    if (!$apiKey || !$city) return null;
+
+    $url = sprintf(
+        'https://geocode.search.hereapi.com/v1/geocode?q=%s&apiKey=%s',
+        urlencode($city),
+        $apiKey
+    );
+
+    $json = @file_get_contents($url);
+
+    if (!$json) return null;
+
+    $data = json_decode($json, true);
+
+
+
+    return $data['items'][0]['address']['countryCode'] ?? null;
+}
+
+public function getLoadCountryFlagUrlAttribute(): ?string
+{
+    if (!$this->load_country) {
+        return null;
     }
 
-    public function getUnloadCountryFlagUrlAttribute(): ?string
-    {
-        if (!$this->unload_country) {
-            return null;
-        }
+    $code = strtolower($this->load_country);
 
-        $code = strtolower($this->unload_country);
+    return  asset("flags/{$code}.svg");
+}
 
-        return  asset("flags/{$code}.svg");
+public function getUnloadCountryFlagUrlAttribute(): ?string
+{
+    if (!$this->unload_country) {
+        return null;
     }
 
-    public static function flag(?string $countryCode): string
-    {
-        if (!$countryCode) return '';
+    $code = strtolower($this->unload_country);
 
-        $countryCode = strtoupper($countryCode);
+    return  asset("flags/{$code}.svg");
+}
+
+public static function flag(?string $countryCode): string
+{
+    if (!$countryCode) return '';
+
+    $countryCode = strtoupper($countryCode);
 
     // Преобразуем ISO код в emoji флаг
-        return implode('', array_map(
-            fn($char) => mb_chr(ord($char) + 127397, 'UTF-8'),
-            str_split($countryCode)
-        ));
-    }
+    return implode('', array_map(
+        fn($char) => mb_chr(ord($char) + 127397, 'UTF-8'),
+        str_split($countryCode)
+    ));
+}
 
 
             // 🔽 Автозаполнение user_id и расчёт расстояния
-    protected static function booted(): void
-    {
-        static::creating(function ($cargo) {
-            if (auth()->check() && empty($cargo->user_id)) {
-                $cargo->user_id = auth()->id();
-            }
+protected static function booted(): void
+{
+    static::creating(function ($cargo) {
+        if (auth()->check() && empty($cargo->user_id)) {
+            $cargo->user_id = auth()->id();
+        }
 
 
 
-            self::calculateDistance($cargo);
-            $cargo->load_country = self::detectCountry($cargo->load_city);
-            $cargo->load_country  = self::normalizeCountry($cargo->load_country );
-            $cargo->unload_country = self::detectCountry($cargo->unload_city);
-            $cargo->unload_country  = self::normalizeCountry($cargo->unload_country);
-        });
+        self::calculateDistance($cargo);
+        $cargo->load_country = self::detectCountry($cargo->load_city);
+        $cargo->load_country  = self::normalizeCountry($cargo->load_country );
+        $cargo->unload_country = self::detectCountry($cargo->unload_city);
+        $cargo->unload_country  = self::normalizeCountry($cargo->unload_country);
 
-        static::saving(function ($cargo) {
-            self::calculateDistance($cargo);
-            // Только если города изменились или distance пустое
-            if (
-                $cargo->isDirty(['load_city', 'unload_city']) ||
-                empty($cargo->distance)
-            ) {
-                self::calculateDistance($cargo);
-            }
-
-            // Определяем страну погрузки
-            if ($cargo->isDirty('load_city') || empty($cargo->load_country)) {
-              $cargo->load_country = self::detectCountry($cargo->load_city);
-            $cargo->load_country  = self::normalizeCountry($cargo->load_country );
-            
-         }
-
-    // Определяем страну выгрузки
-         if ($cargo->isDirty('unload_city') || empty($cargo->unload_country)) {
-            $cargo->unload_country = self::detectCountry($cargo->unload_city);
-            $cargo->unload_country  = self::normalizeCountry($cargo->unload_country);
+        if ($cargo->max_length && $cargo->max_width && $cargo->max_height) {
+            $cargo->size = "{$cargo->max_length}×{$cargo->max_width}×{$cargo->max_height}";
         }
     });
+
+    static::saving(function ($cargo) {
+        self::calculateDistance($cargo);
+            // Только если города изменились или distance пустое
+        if (
+            $cargo->isDirty(['load_city', 'unload_city']) ||
+            empty($cargo->distance)
+        ) {
+            self::calculateDistance($cargo);
+        }
+
+            // Определяем страну погрузки
+        if ($cargo->isDirty('load_city') || empty($cargo->load_country)) {
+          $cargo->load_country = self::detectCountry($cargo->load_city);
+          $cargo->load_country  = self::normalizeCountry($cargo->load_country );
+
+          if ($cargo->max_length && $cargo->max_width && $cargo->max_height) {
+            $cargo->size = "{$cargo->max_length}×{$cargo->max_width}×{$cargo->max_height}";
+        }
+        
     }
 
-    public static function countryFlag($code)
-    {
-        if (!$code) return '❓';
-        return mb_convert_encoding('&#' . (127397 + ord($code[0])) . ';', 'UTF-8', 'HTML-ENTITIES')
-        . mb_convert_encoding('&#' . (127397 + ord($code[1])) . ';', 'UTF-8', 'HTML-ENTITIES');
+    // Определяем страну выгрузки
+    if ($cargo->isDirty('unload_city') || empty($cargo->unload_country)) {
+        $cargo->unload_country = self::detectCountry($cargo->unload_city);
+        $cargo->unload_country  = self::normalizeCountry($cargo->unload_country);
     }
+});
+}
 
-    protected static function calculateDistance(self $cargo): void
-    {
+public static function countryFlag($code)
+{
+    if (!$code) return '❓';
+    return mb_convert_encoding('&#' . (127397 + ord($code[0])) . ';', 'UTF-8', 'HTML-ENTITIES')
+    . mb_convert_encoding('&#' . (127397 + ord($code[1])) . ';', 'UTF-8', 'HTML-ENTITIES');
+}
+
+protected static function calculateDistance(self $cargo): void
+{
 
 
           /*  if (empty($cargo->load_city) || empty($cargo->unload_city)) {

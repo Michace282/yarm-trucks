@@ -16,6 +16,12 @@ return new class extends Migration
             $table->integer('max_width')->nullable();
             $table->integer('max_height')->nullable();
         });
+
+        Schema::table('cargos', function (Blueprint $table) {
+            $table->integer('max_length')->nullable();
+            $table->integer('max_width')->nullable();
+            $table->integer('max_height')->nullable();
+        });
     }
 
     /**

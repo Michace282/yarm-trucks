@@ -26,6 +26,7 @@ class Truck extends Model
         'comment',
         'is_active',
         'is_archived',
+        'available_from'
     ];
 
     protected $casts = [

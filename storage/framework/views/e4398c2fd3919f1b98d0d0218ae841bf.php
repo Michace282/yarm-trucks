@@ -1,0 +1,3 @@
+<svg class="w-5 h-5 text-green-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon">
+  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+</svg><?php /**PATH /var/www/u3286884/data/www/yarm.su/storage/framework/views/a634cda341dc1f615d581c0a6fa21b06.blade.php ENDPATH**/ ?>

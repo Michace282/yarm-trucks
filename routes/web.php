@@ -9,6 +9,33 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Middleware\DisableFrontendCsrf;
 use App\Models\User;
+use App\Http\Controllers\ChatController;
+use App\Http\Controllers\ChatUploadController;
+use App\Http\Controllers\CarrierTruckController;
+
+
+    Route::get('/ajax/carrier/trucks', [CarrierTruckController::class, 'index'])
+    ->name('ajax.carrier.trucks');
+   Route::post('/chat/upload', [ChatUploadController::class, 'upload']);
+
+    // Получить сообщения чата (user ↔ user)
+    Route::get('/chat/{user}/messages', [ChatController::class, 'messages'])
+        ->name('chat.messages');
+
+    Route::get('/chat/{user}/mark-last-unread', [ChatController::class, 'markLastIncomingAsUnread']);
+    
+
+        // Получить сообщения чата (user ↔ user)
+    Route::get('/chat/{user}/info', [ChatController::class, 'info'])
+        ->name('chat.info');
+
+    // Отправить сообщение
+    Route::post('/chat/{user}/send', [ChatController::class, 'send'])
+        ->name('chat.send');
+
+    // Пометить входящие как прочитанные
+    Route::post('/chat/{user}/read', [ChatController::class, 'markRead'])
+        ->name('chat.read');
 
 
 Auth::routes(['verify' => true]);
@@ -33,20 +60,23 @@ Route::get('/email/verify', fn() => view('auth.verify-email'))->middleware('auth
 Route::get('/email/verify/{id}/{hash}', function ($id, $hash, Request $request) {
     $user = User::findOrFail($id);
 
+    // Проверка хеша
     if (! hash_equals(sha1($user->getEmailForVerification()), (string) $hash)) {
         abort(403, 'Неверная ссылка верификации.');
     }
 
+    // Если не подтвержден — подтверждаем
     if (! $user->hasVerifiedEmail()) {
         $user->markEmailAsVerified();
     }
 
-    // Автоматически логиним пользователя
-    Auth::login($user);
+    // ❌ УБИРАЕМ авто-логин
+    // Auth::login($user);
 
-    return $user->hasRole('admin')
-        ? redirect()->route('filament.admin.pages.dashboard')
-        : redirect()->route('root');
+    // ➜ Перенаправляем на страницу логина с флеш-сообщением
+    return redirect()
+        ->route('login')
+        ->with('success', 'Ваша почта подтверждена.');
 })->name('verification.verify');
 Route::post('/email/verification-notification', function (Request $request) {
     if ($request->user()->hasVerifiedEmail()) {

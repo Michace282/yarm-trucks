@@ -11,14 +11,14 @@ return new class extends Migration
      */
     public function up()
     {
-        Schema::table('cargos', function (Blueprint $table) {
+        Schema::table('trucks', function (Blueprint $table) {
             $table->date('available_from')->nullable()->after('date_unload');
         });
     }
 
     public function down()
     {
-        Schema::table('cargos', function (Blueprint $table) {
+        Schema::table('trucks', function (Blueprint $table) {
             $table->dropColumn('available_from');
         });
     }

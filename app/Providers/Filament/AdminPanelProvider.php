@@ -51,6 +51,11 @@ class AdminPanelProvider extends PanelProvider
         Css::make('datetimepicker-css', asset('js/filament/filament/jquery.datetimepicker.min.css')),
         Js::make('datetimepicker-js', asset('js/filament/filament/jquery.datetimepicker.full.min.js')),
         Js::make('cargo-datetime', asset('js/filament/filament/cargo-datetime.js')),
+        Js::make('fancy1', asset('plugins/fancyuploder/jquery.ui.widget.js')),
+         Js::make('fancy2', asset('plugins/fancyuploder/jquery.iframe-transport.js')),
+        Js::make('fancy3', asset('plugins/fancyuploder/jquery.fileupload.js')),
+        Js::make('fancy4', asset('plugins/fancyuploder/jquery.fancy-fileupload.js')),
+         Css::make('fancy-css', asset('/plugins/fancyuploder/fancy_fileupload.css')),
     ]);
        return $panel
 
@@ -97,7 +102,7 @@ class AdminPanelProvider extends PanelProvider
             StartSession::class,
             AuthenticateSession::class,
             ShareErrorsFromSession::class,
-            VerifyCsrfToken::class,
+            //VerifyCsrfToken::class,
             SubstituteBindings::class,
             DisableBladeIconComponents::class,
             DispatchServingFilamentEvent::class,

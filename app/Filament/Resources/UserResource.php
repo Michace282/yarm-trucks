@@ -158,8 +158,19 @@ public static function form(Forms\Form $form): Forms\Form
     ->colors([
         'success' => 'active',
         'danger' => 'deactivated',
+        'warning' => 'deleted', // если хочешь подсветку корзины
     ])
-    ->formatStateUsing(fn ($state) => $state === 'active' ? 'Активен' : 'Деактивирован')
+    ->formatStateUsing(function ($state, $record) {
+        if ($record->trashed()) {
+            return 'В корзине';
+        }
+
+        return match ($state) {
+            'active' => 'Активен',
+            'deactivated' => 'Деактивирован',
+            default => '—',
+        };
+    })
     ->action(
         Tables\Actions\Action::make('toggleStatus')
             ->label('Изменить статус')
@@ -211,18 +222,13 @@ return view('filament.tables.columns.verify-email-action',compact('record'));
 })
 ->state(true)->disableClick()
 
-        ])->recordClasses(function ($record) {
-    return $record->status === 'deactivated'
-        ? 'bg-red-50'   // светло-красный фон
-        : '';
-})
+        ])
 ->recordUrl(null)
 ->recordClasses(function ($record) {
-    return $record->status === 'deactivated'
+    return $record->trashed() ? 'truck-inactive-100' : ($record->status === 'deactivated'
         ? 'truck-inactive'   // светло-красный фон
-        : '';
+        : '');
 })
-
         // 🔍 кастомная фильтрация прямо в шапке
         ->headerActions([
 

@@ -52,12 +52,12 @@ class ListCargos extends ListRecords
     ->modalSubmitActionLabel('Сохранить')
     ->modalCancelActionLabel('Отмена')
      ->form(fn () => CargoResource::form([
-     Forms\Components\TextInput::make('load_city')->label('Погрузка')->required(),
+      Forms\Components\TextInput::make('load_city')->label('Погрузка')->required()->required(),
 
         Forms\Components\Select::make('load_country')
         ->label('Страна погрузки')
     ->options(config('countries.iso')) // ← ключи ISO, значения русские
-    ->searchable()
+    ->searchable()->required()
     ->helperText('Определяется автоматически, можно изменить вручную.'),
 
     Forms\Components\TextInput::make('unload_city')->label('Выгрузка')->required(),
@@ -65,7 +65,7 @@ class ListCargos extends ListRecords
     Forms\Components\Select::make('unload_country')
     ->label('Страна выгрузки')
     ->options(config('countries.iso')) // ← ключи ISO, значения русские
-    ->searchable()
+    ->searchable()->required()
     ->helperText('Определяется автоматически, можно изменить вручную.'),
 
     Forms\Components\TextInput::make('date_load_ui')
@@ -92,32 +92,28 @@ class ListCargos extends ListRecords
     Forms\Components\Hidden::make('date_unload')
     ->required(),
 
-     Forms\Components\TextInput::make('available_from_ui')
-    ->label('Свободен с даты')
-    ->extraInputAttributes([
-        'class' => 'js-picker-free',
-        'autocomplete' => 'off',
-    ])
-    ->reactive()
-    ->dehydrated(false),
-
-Forms\Components\Hidden::make('available_from')
-    ->required(),
-
-
-
     Forms\Components\TextInput::make('distance')->label('Расстояние (км)')->numeric()->nullable()->disabled(),
 
-    Forms\Components\TextInput::make('weight')
-    ->label('Вес (т)')
-    ->numeric()
-    ->suffix('т'),
+    Forms\Components\Fieldset::make('Максимальный размер погрузки')
+    ->schema([
+        Forms\Components\TextInput::make('max_length')
+            ->numeric()->required()
+            ->label('Длина (см)'),
+
+        Forms\Components\TextInput::make('max_width')
+            ->numeric()->required()
+            ->label('Ширина (см)'),
+
+        Forms\Components\TextInput::make('max_height')
+            ->numeric()->required()
+            ->label('Высота (см)'),
+    ])
+    ->columns(3),
 
     Forms\Components\Select::make('platform_type_id')->label('Тип платформы')->relationship('platformType', 'name'),
-    Forms\Components\Select::make('loading_type_id')->label('Тип погрузки')->relationship('loadingType', 'name'),
+    Forms\Components\Select::make('loading_type_id')->label('Тип погрузки')->relationship('loadingType', 'name')->placeholder('мешки')->required(),
 
-    Forms\Components\TextInput::make('cargo_type')->label('Тип груза'),
-    Forms\Components\TextInput::make('size')->label('Размер'),
+    Forms\Components\TextInput::make('cargo_type')->label('Тип груза')->placeholder('палеты')->required(),
 
     Forms\Components\TextInput::make('price')->label('Цена')->numeric(),
 
@@ -130,9 +126,13 @@ Forms\Components\Hidden::make('available_from')
     ->options([
         'cash' => 'Наличный',
         'bank' => 'Безналичный',
-    ]),
+    ])->placeholder('Договорная')
+    ->helperText(fn ($get) =>
+        $get('payment_type') ? null : 'Договорная'
+    ),
 
     Forms\Components\Textarea::make('comment')->label('Комментарий'),
+
 
     Forms\Components\Toggle::make('is_active')
     ->label('Статус груза')
@@ -178,7 +178,6 @@ Forms\Components\Hidden::make('available_from')
                 Tables\Columns\TextColumn::make('distance')->label('Км')->sortable(),
                 Tables\Columns\TextColumn::make('weight')->label('Вес')->formatStateUsing(fn ($state) => $state ? $state . ' т' : '—'),
                 Tables\Columns\TextColumn::make('cargo_type')->label('Тип груза')->wrap(),
-                Tables\Columns\TextColumn::make('size')->label('Размер')->wrap(),
                 Tables\Columns\TextColumn::make('platformType.name')->label('Тип платформы'),
                 Tables\Columns\TextColumn::make('loadingType.name')->label('Тип погрузки'),
 
@@ -193,7 +192,7 @@ Forms\Components\Hidden::make('available_from')
                     ->formatStateUsing(fn ($state) => $state === 'cash' ? 'Наличный' : 'Безналичный')
                     ->color(fn ($state) => $state === 'cash' ? 'success' : 'warning'),
 
-                Tables\Columns\TextColumn::make('available_from')->label('Дата')->dateTime('d.m.Y'),
+                Tables\Columns\TextColumn::make('created_at')->label('Дата')->dateTime('d.m.Y'),
 
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Статус')

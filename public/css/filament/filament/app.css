@@ -8,6 +8,28 @@ tr.truck-inactive {
 tr.truck-inactive:hover {
 	background-color: #ffd6e2 !important;
 }
+
+tr.truck-inactive-100 {
+    background-color: #f9a8d4 !important; /* pink-100 */
+    color: #333 !important;
+    border-left: 4px solid #f472b6 !important; /* pink-400 */
+    transition: background-color 0.2s ease-in-out;
+}
+
+tr.truck-inactive-100:hover {
+    background-color: #f9a8d4 !important; /* pink-200 */
+} 
+
+tr.cargo-overdue {
+    background-color: #f3f4f6 !important; /* gray-100 */
+    color: #333 !important;
+    border-left: 4px solid #f59e0b !important; /* amber-500 (оранжевый) */
+}
+
+tr.cargo-overdue:hover {
+    background-color: #e5e7eb !important; /* gray-200 */
+}
+
 /* === Скрываем текст пунктов меню === */
 .fi-sidebar-item .fi-sidebar-item-button span, .fi-sidebar-group-label {
    display: none;
