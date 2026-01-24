@@ -46,6 +46,12 @@
                                     <div class="card-body h-100 d-flex flex-column">
 
                                         {{-- FROM --}}
+                                        <div class="input-group input-group-sm mb-2"> 
+                                            <input class="userChat2 form-control form-control-sm text-end fw-bold"
+                                                   value=""
+                                                   disabled>
+    
+                                        </div>
                                         <div class="input-group input-group-sm mb-2">
                                                                                        <span style="display:none"
     class="input-group-text book-cargo-icon"

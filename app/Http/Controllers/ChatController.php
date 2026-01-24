@@ -6,12 +6,14 @@ use App\Models\User;
 use App\Models\ChatMessageMedia;
 use App\Services\ChatService;
 use Illuminate\Http\Request;
+use App\Models\Truck;
+use App\Models\Cargo;
 
 class ChatController extends Controller
 {
-	public function messages(User $user, Request $request)
+	public function messages(User $user, Truck $truck, Cargo $cargo, Request $request)
 	{
-		$chat = ChatService::getOrCreateChat(auth()->id(), $user->id);
+		$chat = ChatService::getOrCreateChat(auth()->id(), $user->id, $cargo->id, $truck->id);
 
 		$query = $chat->messages()
 		->with(['fromUser', 'media'])
@@ -24,28 +26,33 @@ class ChatController extends Controller
 		return $query->get();
 	}
 
-	public static function markLastIncomingAsUnread(User $user, Request $request)
+	public static function markLastIncomingAsUnread(User $user, Truck $truck, Cargo $cargo, Request $request)
 	{
-		$chat = ChatService::getOrCreateChat(auth()->id(), $user->id);
+		$chat = ChatService::getOrCreateChat(auth()->id(), $user->id, $cargo->id, $truck->id);
 
 		ChatService::markLastIncomingAsUnread($chat, auth()->id());
 
 		return response()->json(['ok' => true]);
 	}
 
-	public function info(User $user, Request $request)
+	public function info(User $user, Truck $truck, Cargo $cargo, Request $request)
 	{
-		return $user;
+		return [
+			'user' => $user,
+			'truck' => $truck,
+			'cargo' => $cargo,
+		];
 	}
 
-	public function send(Request $request, User $user)
+	public function send(User $user, Truck $truck, Cargo $cargo, Request $request)
 	{
+		
 		$request->validate([
 			'message'        => 'nullable|string',
 			'documents_ids'  => 'nullable|string',
 		]);
 
-		$chat = ChatService::getOrCreateChat(auth()->id(), $user->id);
+		$chat = ChatService::getOrCreateChat(auth()->id(), $user->id, $cargo->id, $truck->id);
 
         // 1️⃣ создаём сообщение
 		$message = ChatService::sendMessage(
@@ -71,9 +78,9 @@ class ChatController extends Controller
 		return response()->json(['ok' => true]);
 	}
 
-	public function markRead(User $user)
+	public function markRead(User $user, Truck $truck, Cargo $cargo, Request $request)
 	{
-		$chat = ChatService::getOrCreateChat(auth()->id(), $user->id);
+		$chat = ChatService::getOrCreateChat(auth()->id(), $user->id, $cargo->id, $truck->id);
 
 		ChatService::markAsRead($chat, auth()->id());
 

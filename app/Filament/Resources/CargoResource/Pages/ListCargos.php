@@ -35,7 +35,9 @@ class ListCargos extends ListRecords
 
     public function getTitle(): string
     {
-        return $this->isArchiveMode ? 'Архив моих грузов' : 'Мои грузы';
+       $user = auth()->user();
+
+        return $this->isArchiveMode ? ($user?->hasRole('admin') ? 'Архив всех грузов' : 'Архив моих грузов') : ($user?->hasRole('admin') ? 'Все грузы' : 'Мои грузы');
     }
 
     protected function getHeaderActions(): array
@@ -157,6 +159,15 @@ class ListCargos extends ListRecords
         return $table
             ->query($this->getTableQuery())   // ← ЭТО ОБЯЗАТЕЛЬНО!
             ->columns([
+                 Tables\Columns\TextColumn::make('id')->label('ID'),
+                  Tables\Columns\TextColumn::make('user_id')
+    ->label('Цена')
+    ->formatStateUsing(function ($state, $record) {
+        return "{$record->user->name}<br>{$record->user->email}";
+    })
+    ->label('Отправитель')
+    ->html()->visible(fn () => auth()->user()->hasRole('admin'))
+    ->sortable(),
                 Tables\Columns\TextColumn::make('load_city')
                     ->label('Погрузка')
                     ->formatStateUsing(fn ($state, $record) => $record->load_country_flag_url
@@ -173,24 +184,48 @@ class ListCargos extends ListRecords
                     ->html()
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('date_load')->label('Дата погрузки')->dateTime('d.m.Y H:i')->sortable(),
-                Tables\Columns\TextColumn::make('date_unload')->label('Дата выгрузки')->dateTime('d.m.Y H:i')->sortable(),
+                Tables\Columns\TextColumn::make('date_load')
+    ->label('Дата погрузки/выгрузки')
+    ->formatStateUsing(function ($state, $record) {
+
+        $load = $record->date_load
+            ? $record->date_load->format('d.m.Y')
+            : '—';
+
+        $unload = $record->date_unload
+            ? $record->date_unload->format('d.m.Y')
+            : '—';
+
+        return "{$load} - {$unload}";
+    })
+    ->html()
+    ->sortable(),
                 Tables\Columns\TextColumn::make('distance')->label('Км')->sortable(),
                 Tables\Columns\TextColumn::make('weight')->label('Вес')->formatStateUsing(fn ($state) => $state ? $state . ' т' : '—'),
                 Tables\Columns\TextColumn::make('cargo_type')->label('Тип груза')->wrap(),
                 Tables\Columns\TextColumn::make('platformType.name')->label('Тип платформы'),
                 Tables\Columns\TextColumn::make('loadingType.name')->label('Тип погрузки'),
 
-                Tables\Columns\TextColumn::make('price')
-                    ->label('Цена')
-                    ->formatStateUsing(fn ($state, $record) => $state && $record->priceUnit?->name ? $state . ' ' . $record->priceUnit->name : '—')
-                    ->sortable(),
+              Tables\Columns\TextColumn::make('price')
+    ->label('Цена')
+    ->formatStateUsing(function ($state, $record) {
 
-                Tables\Columns\TextColumn::make('payment_type')
-                    ->label('Оплата')
-                    ->badge()
-                    ->formatStateUsing(fn ($state) => $state === 'cash' ? 'Наличный' : 'Безналичный')
-                    ->color(fn ($state) => $state === 'cash' ? 'success' : 'warning'),
+        // 1️⃣ Цена + единица
+        $price = $state && $record->priceUnit?->name
+            ? $state . ' ' . $record->priceUnit->name
+            : '—';
+
+        // 2️⃣ Тип оплаты (коротко)
+        $payment = match ($record->payment_type) {
+            'cash' => 'Нал',
+            'cashless' => 'Безнал',
+            default => '',
+        };
+
+        return "{$price}<br>{$payment}";
+    })
+    ->html()
+    ->sortable(),
 
                 Tables\Columns\TextColumn::make('created_at')->label('Дата')->dateTime('d.m.Y'),
 
@@ -207,6 +242,13 @@ class ListCargos extends ListRecords
                             ->modalHeading(fn ($record) => $record->is_active ? 'Деактивировать?' : 'Активировать?')
                             ->action(fn ($record) => $record->update(['is_active' => ! $record->is_active]))
                     ),
+
+         Tables\Columns\TextColumn::make('book_cargo')
+    ->label('')
+    ->view('filament.tables.columns.book-cargo')
+    ->viewData([
+        'record' => fn ($record) => $record,
+    ]),
             ])
 
             ->filters([
@@ -263,6 +305,6 @@ class ListCargos extends ListRecords
             ])
 
             ->actionsColumnLabel('Действия')
-            ->recordClasses(fn ($record) => $record->is_active ? null : 'truck-inactive');
+            ->recordClasses(fn ($record) => $record->is_active ? ($record->cargo_status === \App\Enums\CargoStatusEnum::BOOKED ? 'buketirovan' : '') : 'truck-inactive');
     }
 }

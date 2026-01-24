@@ -14,6 +14,8 @@ class Cargo extends Model
     protected $casts = [
         'cargo_status' => CargoStatusEnum::class,
         'booked_at'    => 'datetime',
+        'date_load'   => 'date',
+        'date_unload' => 'date',
     ];
 
     protected $fillable = [

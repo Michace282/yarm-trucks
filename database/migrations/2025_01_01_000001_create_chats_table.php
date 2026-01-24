@@ -9,18 +9,18 @@ return new class extends Migration {
         Schema::create('chats', function (Blueprint $table) {
             $table->id();
 
-            $table->foreignId('user_one_id')
-                ->constrained('users')
-                ->cascadeOnDelete();
+            $table->integer('user_one_id');
 
-            $table->foreignId('user_two_id')
-                ->constrained('users')
-                ->cascadeOnDelete();
+            $table->integer('user_two_id');
+
+            $table->integer('cargo_id');
+
+            $table->integer('truckk_id');
 
             $table->timestamps();
 
             // один диалог между двумя юзерами
-            $table->unique(['user_one_id', 'user_two_id']);
+            $table->unique(['user_one_id', 'user_two_id', 'cargo_id', 'truckk_id']);
         });
     }
 

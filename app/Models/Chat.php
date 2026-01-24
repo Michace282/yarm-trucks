@@ -10,6 +10,8 @@ class Chat extends Model
     protected $fillable = [
         'user_one_id',
         'user_two_id',
+        'cargo_id',
+        'truck_id',
     ];
 
     public function userOne(): BelongsTo

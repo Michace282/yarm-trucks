@@ -156,6 +156,17 @@ public static function table(Tables\Table $table): Tables\Table
             return $query->orderBy('created_at', 'desc');
         })
         ->columns([
+             Tables\Columns\TextColumn::make('id')->label('ID'),
+
+
+              Tables\Columns\TextColumn::make('user_id')
+    ->label('Цена')
+    ->formatStateUsing(function ($state, $record) {
+        return "{$record->user->organization_name}<br>{$record->user->email}";
+    })
+    ->label('Перевозчик')
+    ->html()->visible(fn () => auth()->user()->hasRole('admin'))
+    ->sortable(),
 
                   Tables\Columns\TextColumn::make('city')
           ->label('Город')
@@ -227,7 +238,7 @@ public static function table(Tables\Table $table): Tables\Table
        ->actions([
                 // Редактирование
                 \Filament\Tables\Actions\EditAction::make()
-                    ->successRedirectUrl(fn () => url()->previous()),
+                    ->successRedirectUrl(fn () => url()->previous())->label(''),
 
                 // Одиночное действие: В архив / Из архива
                 \Filament\Tables\Actions\Action::make('toggleArchive')
@@ -252,7 +263,7 @@ public static function table(Tables\Table $table): Tables\Table
                     ->visible(fn () => ! auth()->user()->hasRole('admin')),
 
                 \Filament\Tables\Actions\DeleteAction::make()
-                    ->visible(fn () => ! auth()->user()->hasRole('admin')),
+                    ->visible(fn () => ! auth()->user()->hasRole('admin'))->label(''),
             ])
         ->actionsColumnLabel('Редактирование')
         // ✅ подпись колонки

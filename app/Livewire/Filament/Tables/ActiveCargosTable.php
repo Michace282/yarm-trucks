@@ -127,6 +127,7 @@ public function openBookedCargoModal(int $cargoId): void
     return '';
 })
         ->columns([
+          Tables\Columns\TextColumn::make('id')->label('ID'),
           Tables\Columns\TextColumn::make('load_city')
           ->label('Погрузка')
           ->formatStateUsing(function ($state, $record) {
@@ -158,18 +159,22 @@ public function openBookedCargoModal(int $cargoId): void
             return $state;
         })
           ->html()->sortable(),
-          Tables\Columns\TextColumn::make('date_load')
-          ->label('Дата погрузки')
-          ->dateTime('d.m.Y H:i')->sortable(query: function ($query, $direction) {
-    // NULL всегда в конец
-            return $query
-        ->orderByRaw("date_load IS NULL") // false(0) -> true(1)
-        ->orderBy('date_load', $direction);
-}), // ← по умолчанию DESC,
+            Tables\Columns\TextColumn::make('date_load')
+    ->label('Дата погрузки/выгрузки')
+    ->formatStateUsing(function ($state, $record) {
 
-          Tables\Columns\TextColumn::make('date_unload')
-          ->label('Дата выгрузки')
-          ->dateTime('d.m.Y H:i')->sortable(),
+        $load = $record->date_load
+            ? $record->date_load->format('d.m.Y')
+            : '—';
+
+        $unload = $record->date_unload
+            ? $record->date_unload->format('d.m.Y')
+            : '—';
+
+        return "{$load} - {$unload}";
+    })
+    ->html()
+    ->sortable(),
 
           Tables\Columns\TextColumn::make('distance')->label('Км')->sortable(),
 
@@ -183,18 +188,26 @@ public function openBookedCargoModal(int $cargoId): void
           Tables\Columns\TextColumn::make('platformType.name')->label('Тип платформы')->sortable(),
           Tables\Columns\TextColumn::make('loadingType.name')->label('Тип погрузки')->sortable(),
 
-          Tables\Columns\TextColumn::make('price')
-          ->label('Цена')
-          ->formatStateUsing(function ($state, $record) {
-            if (!$state || !$record->priceUnit?->name) return '—';
-            return $state . ' ' . $record->priceUnit->name;
-        })->sortable(),
+       Tables\Columns\TextColumn::make('price')
+    ->label('Цена')
+    ->formatStateUsing(function ($state, $record) {
 
-          Tables\Columns\TextColumn::make('payment_type')
-          ->label('Оплата')
-          ->badge()
-          ->formatStateUsing(fn($state) => $state === 'cash' ? 'Наличный' : 'Безналичный')
-          ->color(fn($state) => $state === 'cash' ? 'success' : 'warning')->sortable(),
+        // 1️⃣ Цена + единица
+        $price = $state && $record->priceUnit?->name
+            ? $state . ' ' . $record->priceUnit->name
+            : '—';
+
+        // 2️⃣ Тип оплаты (коротко)
+        $payment = match ($record->payment_type) {
+            'cash' => 'Нал',
+            'cashless' => 'Безнал',
+            default => '',
+        };
+
+       return "{$price}<br>{$payment}";
+    })
+    ->html()
+    ->sortable(),
           Tables\Columns\IconColumn::make('is_active')
           ->label('Статус')
 
@@ -248,37 +261,41 @@ public function openBookedCargoModal(int $cargoId): void
           ->dateTime('d.m.Y'),
           Tables\Columns\TextColumn::make('chat')
           ->label('Чат')
+          ->visible(fn () => !auth()->user()->hasRole('admin'))
           ->state(fn ($record) => $record)
           ->formatStateUsing(function ($state) {
 
-            if (!$state || !auth()->id()) {
+            if (!$state->user_id || !auth()->id()) {
                 return '—';
             }
 
-            $chat = ChatService::getOrCreateChat(
+            $chat = ChatService::getCargoChat(
                 auth()->id(),
-                $state->user_id
+                $state->user_id,
+                $state->id
             );
-
-            $last = $chat->lastMessage;
 
         // =========================
         // НЕТ СООБЩЕНИЙ
         // =========================
-            if (!$last) {
+            if (!$chat) {
+               
                 return new HtmlString(<<<HTML
                     <a class="lastMessage text-dark"
                     href="javascript:void(0)"
                     data-user-id="{$state->user_id}"
-                    data-cargo-id="{$state->id}"
-                    data-bs-toggle="modal"
-                    data-bs-target="#dialog-modal">
+                    data-cargo-id="{$state->id}">
                     Начать чат
                 </a>
                 HTML);
             }
-
-            $date = $last->created_at->format('m/d/Y h:i A');
+            $date = '';
+            $unread = '';
+            $text = 'Начать чат';
+            $is_read = '';
+ $last = $chat->lastMessage;
+ if ($last) {
+     $date = $last->created_at->format('m/d/Y h:i A');
             $text = e($last->message);
 
             $unread = (
@@ -290,6 +307,8 @@ public function openBookedCargoModal(int $cargoId): void
 
             $is_read = $last->is_read ? '<i title="Message is read" style="font-size:10px;" class="fas fa-check-double"></i>' : '  <i style="font-size:10px;; " title="Message is no read" class="fas fa-check"></i>';
 
+ }
+           
         // =========================
         // ЕСТЬ СООБЩЕНИЕ
         // =========================
@@ -297,7 +316,8 @@ public function openBookedCargoModal(int $cargoId): void
                 <a class="lastMessage text-dark w-100 d-flex position-relative"
                 href="javascript:void(0)"
                 data-user-id="{$state->user_id}"
-                   data-cargo-id="{$state->id}"
+                data-cargo-id="{$chat->cargo_id}"
+                data-truck-id="{$chat->truck_id}"
                 data-bs-toggle="modal"
                 data-bs-target="#dialog-modal">
 
@@ -317,7 +337,7 @@ public function openBookedCargoModal(int $cargoId): void
       ])
 ->emptyStateHeading('Грузы не найдены')
 ->emptyStateDescription('Нет ни одного активного груза.')
-->actions([
+/*->actions([
     Tables\Actions\Action::make('archive')
     ->label('Архивировать')
     ->icon('heroicon-o-archive-box')
@@ -329,7 +349,7 @@ public function openBookedCargoModal(int $cargoId): void
         $record->update(['is_archived' => true]);
         $record->update(['is_active' => false]);
     })->visible(fn () => auth()->user()->hasRole('admin')),
-])
+])*/
 ->bulkActions([
     Tables\Actions\DeleteBulkAction::make()
     ->label('Удалить выбранные')->visible(fn () => auth()->user()->hasRole('admin')),

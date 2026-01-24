@@ -15,7 +15,7 @@ class CargoResource extends Resource
 {
     protected static ?string $model = Cargo::class;
     protected static ?string $navigationLabel = 'Мои грузы';
-    protected static ?string $pluralModelLabel = 'Мои грузы';
+    protected static ?string $pluralModelLabel = 'Dct грузы';
     protected static ?string $navigationIcon = 'heroicon-o-truck';
     protected static ?string $slug = 'cargos';
 
@@ -23,6 +23,17 @@ class CargoResource extends Resource
     {
         return auth()->check() && (auth()->user()->hasRole('admin') || auth()->user()->org_type == 'shipper');
     }
+
+     public static function getLabel(): string
+    {
+        return 'груза';
+    }
+
+    public static function getPluralLabel(): string
+    {
+        return 'Груз';
+    }
+
 
     public static function getNavigationLabel(): string
     {
@@ -45,17 +56,6 @@ class CargoResource extends Resource
 
         return 'Мои грузы';
     }
-
-    public static function getLabel(): string
-    {
-        return 'груза';
-    }
-
-    public static function getPluralLabel(): string
-    {
-        return 'Груз';
-    }
-
     public static function getNavigationBadge(): ?string
     {
       $user = auth()->user();

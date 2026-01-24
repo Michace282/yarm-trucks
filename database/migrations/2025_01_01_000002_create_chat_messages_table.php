@@ -11,17 +11,11 @@ return new class extends Migration {
         Schema::create('chat_messages', function (Blueprint $table) {
             $table->id();
 
-            $table->foreignId('chat_id')
-                ->constrained()
-                ->cascadeOnDelete();
+            $table->integer('chat_id');
 
-            $table->foreignId('from_user_id')
-                ->constrained('users')
-                ->cascadeOnDelete();
+            $table->integer('from_user_id');
 
-            $table->foreignId('to_user_id')
-                ->constrained('users')
-                ->cascadeOnDelete();
+            $table->integer('to_user_id');
 
             $table->text('message');
 

@@ -34,6 +34,7 @@ class ActiveTrucksTable extends Component implements  HasForms, HasTable
         return $table
         ->query(fn (): Builder => Truck::query()->where('is_active', true)->where('is_archived', false))
         ->columns([
+            Tables\Columns\TextColumn::make('id')->label('ID'),
           Tables\Columns\TextColumn::make('city')
           ->label('Город')
           ->formatStateUsing(function ($state, $record) {
@@ -67,36 +68,42 @@ class ActiveTrucksTable extends Component implements  HasForms, HasTable
 
 Tables\Columns\TextColumn::make('chat')
     ->label('Чат')
-    ->state(fn ($record) => (int) $record->user_id)
+    ->visible(fn () => !auth()->user()->hasRole('admin'))
+    ->state(fn ($record) =>  $record)
     ->formatStateUsing(function ($state) {
 
-        if (!$state || !auth()->id()) {
+        if (!$state->user_id || !auth()->id()) {
             return '—';
         }
 
-        $chat = ChatService::getOrCreateChat(
-            auth()->id(),
-            $state
-        );
-
-        $last = $chat->lastMessage;
+        $chat = ChatService::getTruckChat(
+                $state->user_id,
+                                auth()->id(),
+                $state->id
+            );
 
         // =========================
         // НЕТ СООБЩЕНИЙ
         // =========================
-        if (!$last) {
+        if (!$chat) {
+   
             return new HtmlString(<<<HTML
 <a class="lastMessage text-dark"
    href="javascript:void(0)"
-   data-user-id="{$state}"
-   data-bs-toggle="modal"
-   data-bs-target="#dialog-modal">
+   data-user-id="{$state->user_id}"
+   data-truck-id="{$state->id}">
    Начать чат
 </a>
 HTML);
         }
+                  $last = $chat->lastMessage;
+                   $date = '';
+            $unread = '';
+            $text = 'Начать чат';
+            $is_read = '';
 
-        $date = $last->created_at->format('m/d/Y h:i A');
+        if ($last) {
+             $date = $last->created_at->format('m/d/Y h:i A');
         $text = e($last->message);
 
         $unread = (
@@ -108,13 +115,17 @@ HTML);
 
        $is_read = $last->is_read ? '<i title="Message is read" style="font-size:10px;" class="fas fa-check-double"></i>' : '  <i style="font-size:10px;; " title="Message is no read" class="fas fa-check"></i>';
 
+        }
+       
         // =========================
         // ЕСТЬ СООБЩЕНИЕ
         // =========================
         return new HtmlString(<<<HTML
 <a class="lastMessage text-dark w-100 d-flex position-relative"
    href="javascript:void(0)"
-   data-user-id="{$state}"
+   data-user-id="{$state->user_id}"
+   data-cargo-id="{$chat->cargo_id}"
+   data-truck-id="{$chat->truck_id}"
    data-bs-toggle="modal"
    data-bs-target="#dialog-modal">
 

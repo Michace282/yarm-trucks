@@ -59,3 +59,11 @@ nav.fi-sidebar-nav li {
     width: UNSET;
     padding: UNSET;
 }
+
+tr.buketirovan {
+	    background: #fffbeb !important;
+}
+
+#carrier-trucks-list {
+    display: grid;
+}

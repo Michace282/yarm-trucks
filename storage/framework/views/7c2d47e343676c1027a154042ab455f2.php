@@ -3,6 +3,7 @@
 
         <div class="custom-popup-header">
             <h3 id="custom-popup-title"></h3>
+            <h3 id="custom-popup-subtitle"></h3>
             <button class="custom-popup-close" onclick="CustomPopup.close()">×</button>
         </div>
 

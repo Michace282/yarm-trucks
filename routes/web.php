@@ -16,25 +16,33 @@ use App\Http\Controllers\CarrierTruckController;
 
     Route::get('/ajax/carrier/trucks', [CarrierTruckController::class, 'index'])
     ->name('ajax.carrier.trucks');
+
+     Route::get('/ajax/carrier/truck/{id}', [CarrierTruckController::class, 'truck'])
+    ->name('ajax.carrier.truck');
+
+    Route::get('/ajax/carrier/newChatItems', [CarrierTruckController::class, 'newChatItems'])
+    ->name('ajax.carrier.newChatItems');
+
+   
    Route::post('/chat/upload', [ChatUploadController::class, 'upload']);
 
     // Получить сообщения чата (user ↔ user)
-    Route::get('/chat/{user}/messages', [ChatController::class, 'messages'])
+    Route::get('/chat/{user}/{truck}/{cargo}/messages', [ChatController::class, 'messages'])
         ->name('chat.messages');
 
-    Route::get('/chat/{user}/mark-last-unread', [ChatController::class, 'markLastIncomingAsUnread']);
+    Route::get('/chat/{user}/{truck}/{cargo}/mark-last-unread', [ChatController::class, 'markLastIncomingAsUnread']);
     
 
         // Получить сообщения чата (user ↔ user)
-    Route::get('/chat/{user}/info', [ChatController::class, 'info'])
+    Route::get('/chat/{user}/{truck}/{cargo}/info', [ChatController::class, 'info'])
         ->name('chat.info');
 
     // Отправить сообщение
-    Route::post('/chat/{user}/send', [ChatController::class, 'send'])
+    Route::post('/chat/{user}/{truck}/{cargo}/send', [ChatController::class, 'send'])
         ->name('chat.send');
 
     // Пометить входящие как прочитанные
-    Route::post('/chat/{user}/read', [ChatController::class, 'markRead'])
+    Route::post('/chat/{user}/{truck}/{cargo}/read', [ChatController::class, 'markRead'])
         ->name('chat.read');
 
 

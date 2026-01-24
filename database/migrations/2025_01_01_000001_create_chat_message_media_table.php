@@ -10,7 +10,7 @@ return new class extends Migration {
     {
         Schema::create('chat_message_media', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('chat_message_id')->constrained()->cascadeOnDelete();
+            $table->integer('chat_message_id')->constrained()->cascadeOnDelete();
             $table->string('path');
             $table->string('mime')->nullable();
             $table->integer('size')->nullable();
